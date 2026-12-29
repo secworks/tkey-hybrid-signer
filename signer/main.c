@@ -4,7 +4,7 @@
 // ML-DSA-87 and ECDSA P-384 TKey app using the Tillitis PQ signer framing protocol.
 
 #include <mldsa_native.h>
-#include <monocypher/monocypher-ed25519.h>
+#include <monocypher/monocypher.h>
 #include <stdbool.h>
 #include <tkey/assert.h>
 #include <tkey/debug.h>
@@ -112,7 +112,6 @@ static void wipe_context(struct context *ctx)
 //
 // - CMD_FW_PROBE
 // - CMD_GET_NAMEVERSION
-// - CMD_GET_FIRMWARE_HASH
 // - CMD_GET_PUBKEY
 // - CMD_SET_SIZE
 //
@@ -158,38 +157,6 @@ static enum state started_commands(enum state state, struct context *ctx,
 
 		// state unchanged
 		break;
-
-	case CMD_GET_FIRMWARE_HASH: {
-		uint32_t fw_len = 0;
-
-		debug_puts("APP_CMD_GET_FIRMWARE_HASH\n");
-		if (pkt.hdr.len != 32) {
-			rsp[0] = STATUS_BAD;
-			appreply(pkt.hdr, RSP_GET_FIRMWARE_HASH, rsp);
-
-			state = STATE_FAILED;
-			break;
-		}
-
-		fw_len = pkt.cmd[1] + (pkt.cmd[2] << 8) + (pkt.cmd[3] << 16) +
-			 (pkt.cmd[4] << 24);
-
-		if (fw_len == 0 || fw_len > 8192) {
-			debug_puts("FW size must be > 0 and <= 8192\n");
-			rsp[0] = STATUS_BAD;
-			appreply(pkt.hdr, RSP_GET_FIRMWARE_HASH, rsp);
-
-			state = STATE_FAILED;
-			break;
-		}
-
-		rsp[0] = STATUS_OK;
-		crypto_sha512(&rsp[1], (void *)TK1_ROM_BASE, fw_len);
-		appreply(pkt.hdr, RSP_GET_FIRMWARE_HASH, rsp);
-
-		// state unchanged
-		break;
-	}
 
 	case CMD_GET_PUBKEY: {
 		int pk_offset = 0;
