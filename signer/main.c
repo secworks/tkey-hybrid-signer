@@ -4,7 +4,6 @@
 // ML-DSA-87 and ECDSA P-384 TKey app using the Tillitis PQ signer framing protocol.
 
 #include <mldsa_native.h>
-#include <monocypher/monocypher.h>
 #include <stdbool.h>
 #include <tkey/assert.h>
 #include <tkey/debug.h>
@@ -18,6 +17,7 @@
 #include "platform.h"
 #include "p384.h"
 #include "rng.h"
+#include "wipe.h"
 
 // clang-format off
 static volatile uint32_t *cdi           = (volatile uint32_t *) TK1_MMIO_TK1_CDI_FIRST;

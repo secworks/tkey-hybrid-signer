@@ -1,8 +1,8 @@
 // P-384 operations using BearSSL i31 with fixed-base multiplication.
 #include "p384.h"
+#include "wipe.h"
 
 #include <bearssl.h>
-#include <monocypher/monocypher.h>
 #include <string.h>
 
 // P-384 fixed-base implementation defined in fixed_base.c.

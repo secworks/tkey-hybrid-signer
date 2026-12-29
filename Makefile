@@ -28,7 +28,7 @@ CPPFLAGS += -I$(BEARSSL)/inc
 
 OBJECTS = build/main.o build/app_proto.o build/rng.o build/sha256.o build/mldsa.o \
 	build/p384.o build/fixed_base.o build/memory.o $(BEARSSL_OBJECTS)
-LIBS = $(LIBDIR)/libcommon.a $(LIBDIR)/libcrt0.a $(LIBDIR)/libmonocypher.a
+LIBS = $(LIBDIR)/libcommon.a $(LIBDIR)/libcrt0.a
 
 .PHONY: all clean sdk client test-client verify-checksum
 all: build/app.bin
@@ -46,7 +46,7 @@ build:
 	mkdir -p $@
 
 sdk:
-	$(MAKE) -C $(LIBDIR) CC="$(CC)" AS="$(CC)" AR="$(AR)" libcommon.a libcrt0.a libmonocypher.a
+	$(MAKE) -C $(LIBDIR) CC="$(CC)" AS="$(CC)" AR="$(AR)" libcommon.a libcrt0.a
 
 build/%.o: signer/%.c | build
 	$(CC) $(TARGET_FLAGS) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@

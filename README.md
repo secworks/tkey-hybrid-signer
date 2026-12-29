@@ -114,3 +114,8 @@ key derivation, so verify the checksum before loading a rebuilt image.
 The device sources retain their upstream license notices. The SHA-256
 implementation used by the inherited RNG is by Brad Conte. See
 [`LICENSES/`](LICENSES/) and [the SHA-256 notice](signer/sha256/README.md).
+
+The local [`crypto_wipe()`](signer/wipe.h) function was copied and adapted from
+[Monocypher 4.0.2 by Loup Vaillant](https://github.com/tillitis/tkey-libs/blob/2e64cb328faf461ab16e642a72ec46e35f305bf9/monocypher/monocypher.c#L163-L167).
+Upstream offers BSD-2-Clause or CC0-1.0. This copy uses
+[BSD-2-Clause](LICENSES/BSD-2-Clause.txt).
