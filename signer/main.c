@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2022 Tillitis AB <tillitis.se>
 // SPDX-License-Identifier: BSD-2-Clause
 
-// ML-DSA-87 TKey app using the Tillitis PQ signer framing protocol.
+// ML-DSA-87 and ECDSA P-384 TKey app using the Tillitis PQ signer framing protocol.
 
 #include <mldsa_native.h>
 #include <monocypher/monocypher-ed25519.h>
@@ -16,6 +16,7 @@
 
 #include "app_proto.h"
 #include "platform.h"
+#include "p384.h"
 #include "rng.h"
 
 // clang-format off
@@ -57,8 +58,14 @@ static uint32_t timer_elapsed_ms(void)
 #define TOUCH_TIMEOUT 30
 
 const uint8_t app_name0[4] = "tk1 ";
-const uint8_t app_name1[4] = "ml87";
+const uint8_t app_name1[4] = "hy87";
 const uint32_t app_version = 1;
+
+enum {
+	HYBRID_PUBLIC_BYTES = MLDSA87_PUBLICKEYBYTES + P384_PUBLIC_BYTES,
+	HYBRID_INPUT_BYTES = MLDSA87_CRHBYTES + P384_DIGEST_BYTES,
+	HYBRID_SIGNATURE_BYTES = MLDSA87_BYTES + P384_SIGNATURE_BYTES,
+};
 
 enum state {
 	STATE_STARTED,
@@ -69,10 +76,10 @@ enum state {
 
 // Context for the loading of a message
 struct context {
-	uint8_t secret_key[MLDSA87_SECRETKEYBYTES]; // Private key. Keep this here below
-				// message in memory.
-	uint8_t pubkey[MLDSA87_PUBLICKEYBYTES];
-	uint8_t message[MLDSA87_CRHBYTES]; // mu: pre-computed 64-byte message representative
+	uint8_t secret_key[MLDSA87_SECRETKEYBYTES];
+	uint8_t p384_scalar[P384_SCALAR_BYTES];
+	uint8_t pubkey[HYBRID_PUBLIC_BYTES];
+	uint8_t message[HYBRID_INPUT_BYTES]; // ML-DSA representative followed by SHA-384 digest
 	uint32_t left; // Bytes left to receive
 	uint32_t message_size;
 	uint16_t msg_idx; // Where we are currently loading a message
@@ -95,7 +102,7 @@ static void wipe_context(struct context *ctx);
 
 static void wipe_context(struct context *ctx)
 {
-	crypto_wipe(ctx->message, MLDSA87_CRHBYTES);
+	crypto_wipe(ctx->message, sizeof(ctx->message));
 	ctx->left = 0;
 	ctx->message_size = 0;
 	ctx->msg_idx = 0;
@@ -186,7 +193,7 @@ static enum state started_commands(enum state state, struct context *ctx,
 
 	case CMD_GET_PUBKEY: {
 		int pk_offset = 0;
-		int pk_remaining = MLDSA87_PUBLICKEYBYTES;
+		int pk_remaining = sizeof(ctx->pubkey);
 
 		debug_puts("CMD_GET_PUBKEY\n");
 		if (pkt.hdr.len != 1) {
@@ -223,11 +230,12 @@ static enum state started_commands(enum state state, struct context *ctx,
 		}
 
 		// cmd[1..4] contains the size.
-		local_message_size = pkt.cmd[1] + (pkt.cmd[2] << 8) +
-				     (pkt.cmd[3] << 16) + (pkt.cmd[4] << 24);
+		local_message_size = (uint32_t)pkt.cmd[1] |
+			((uint32_t)pkt.cmd[2] << 8) | ((uint32_t)pkt.cmd[3] << 16) |
+			((uint32_t)pkt.cmd[4] << 24);
 
-		if (local_message_size != MLDSA87_CRHBYTES) {
-			debug_puts("mu size must be exactly MLDSA87_CRHBYTES (64)\n");
+		if (local_message_size != HYBRID_INPUT_BYTES) {
+			debug_puts("Invalid hybrid signing input size\n");
 			rsp[0] = STATUS_BAD;
 			appreply(pkt.hdr, RSP_SET_SIZE, rsp);
 
@@ -294,7 +302,7 @@ static enum state loading_commands(enum state state, struct context *ctx,
 		}
 
 		memcpy_s(&ctx->message[ctx->msg_idx],
-			 MLDSA87_CRHBYTES - ctx->msg_idx, pkt.cmd + 1, nbytes);
+			 sizeof(ctx->message) - ctx->msg_idx, pkt.cmd + 1, nbytes);
 
 		ctx->msg_idx += nbytes;
 		ctx->left -= nbytes;
@@ -338,8 +346,7 @@ static enum state signing_commands(enum state state, struct context *ctx,
 				   struct packet pkt)
 {
 	uint8_t rsp[CMDLEN_MAXBYTES] = {0}; // Response
-	uint8_t signature[MLDSA87_BYTES] = {0};
-	bool touched = false;
+	uint8_t signature[HYBRID_SIGNATURE_BYTES] = {0};
 
 	switch (pkt.cmd[0]) {
 	case CMD_GET_SIG:
@@ -350,25 +357,26 @@ static enum state signing_commands(enum state state, struct context *ctx,
 			break;
 		}
 
-#ifndef TKEY_SIGNER_APP_NO_TOUCH
-		touched = touch_wait(LED_GREEN, TOUCH_TIMEOUT);
-
-		if (!touched) {
+		if (!touch_wait(LED_GREEN, TOUCH_TIMEOUT)) {
+			wipe_context(ctx);
 			rsp[0] = STATUS_BAD;
 			appreply(pkt.hdr, RSP_GET_SIG, rsp);
 
 			state = STATE_STARTED;
 			break;
 		}
-#endif
 		debug_puts("Touched, now let's sign\n");
 
-		// All loaded, device touched, let's sign the mu
+		// One touch authorizes both signatures. Send data only if both succeed.
 #ifdef TKEY_DEBUG
 		timer_start();
 #endif
 		if (mldsa_signature_extmu(signature, ctx->message,
-					ctx->secret_key) != 0) {
+					ctx->secret_key) != 0 ||
+		    !p384_sign(signature + MLDSA87_BYTES,
+			       ctx->message + MLDSA87_CRHBYTES, ctx->p384_scalar)) {
+			crypto_wipe(signature, sizeof(signature));
+			wipe_context(ctx);
 			debug_puts("Signing failed!\n");
 			rsp[0] = STATUS_BAD;
 			appreply(pkt.hdr, RSP_GET_SIG, rsp);
@@ -529,8 +537,10 @@ int main(void)
 	config_endpoints(IO_CDC | IO_DEBUG);
 #endif
 
-	// Generate a public key from CDI
-	if(mldsa_keypair_internal(ctx.pubkey, ctx.secret_key, (uint8_t *)cdi) != 0) {
+	// Generate both key pairs from the app CDI.
+	if (mldsa_keypair_internal(ctx.pubkey, ctx.secret_key, (const uint8_t *)cdi) != 0 ||
+	    !p384_keypair(ctx.pubkey + MLDSA87_PUBLICKEYBYTES, ctx.p384_scalar,
+			  (const uint8_t *)cdi)) {
 		debug_puts("Key generation failed!\n");
 		state = STATE_FAILED;
 	}
