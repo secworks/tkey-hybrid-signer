@@ -66,3 +66,16 @@ The two exported 2,689-byte public keys matched byte for byte. The host
 verified both detached RFC 10073 signatures against their respective
 files using the first exported public key. The signatures were 4,730
 and 4,731 bytes.
+
+### USS domain separation
+
+The standalone client loaded the same device image on a physical TKey
+twice, reconnecting the TKey between loads. The image matched the
+repository's SHA-256 reference. The first load used only the USS prefix
+`tkey-hybrid-signer:v1:mldsa87-p384` and its zero-byte separator. The
+second appended a one-time user USS with `-uss-file`.
+
+Both the ML-DSA-87 and the ECDSA P-384 public keys differed between
+loads. Both RFC 10073 signatures verified with their corresponding
+public keys. The signature produced with the user USS was rejected
+when checked against the public key from the prefix-only load.

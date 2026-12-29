@@ -38,7 +38,7 @@ func run(args []string, status io.Writer) error {
 	case "sign":
 		flags.StringVar(&port, "device", "", "TKey serial device (auto-detect by default)")
 		flags.StringVar(&appPath, "app", "build/app.bin", "TKey hybrid device app image")
-		flags.StringVar(&ussPath, "uss-file", "", "read raw USS bytes from FILE at app load")
+		flags.StringVar(&ussPath, "uss-file", "", "append raw USS bytes from FILE at app load")
 	case "verify":
 	default:
 		return fmt.Errorf("unknown command %q; expected sign or verify", command)
@@ -130,6 +130,13 @@ func verifyFiles(publicKeyPath, signaturePath string, message []byte) error {
 	return key.verify(message, signature)
 }
 
+const signerUSSPrefix = "tkey-hybrid-signer:v1:mldsa87-p384\x00"
+
+// signerUSS appends optional raw USS bytes to the hybrid signer's domain prefix.
+func signerUSS(userUSS []byte) []byte {
+	return append([]byte(signerUSSPrefix), userUSS...)
+}
+
 func signFile(port, appPath, ussPath, publicKeyPath, signaturePath string, message []byte, status io.Writer) error {
 	tk.SilenceLogging()
 	if port == "" {
@@ -153,18 +160,21 @@ func signFile(port, appPath, ussPath, publicKeyPath, signaturePath string, messa
 		return fmt.Errorf("probe TKey loader: %w", err)
 	}
 	if loader {
-		var uss []byte
+		var userUSS []byte
 		if ussPath != "" {
-			uss, err = os.ReadFile(ussPath)
+			userUSS, err = os.ReadFile(ussPath)
 			if err != nil {
+				clear(userUSS)
 				return fmt.Errorf("read USS: %w", err)
 			}
-			defer clear(uss)
 		}
-		if err := key.LoadAppFromFile(appPath, uss); err != nil {
+		uss := signerUSS(userUSS)
+		clear(userUSS)
+		err = key.LoadAppFromFile(appPath, uss)
+		clear(uss)
+		if err != nil {
 			return fmt.Errorf("load hybrid device app: %w", err)
 		}
-		clear(uss)
 	} else if ussPath != "" {
 		return errors.New("-uss-file requires loader mode; reconnect the TKey")
 	}
