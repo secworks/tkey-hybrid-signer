@@ -19,9 +19,22 @@ Build the device image with `./build.sh` and the client with
 The client detects the TKey automatically. Use `-device` to select
 a serial port or `-app` to supply a different device image. Signing
 loads the app when the TKey is in loader mode and reuses a running
-hybrid app with the expected ID and version. If you supply `-uss-file`,
-reconnect the TKey first so the USS is used when loading the app.
-A single touch authorizes both signatures.
+hybrid app with the expected ID and version. A single touch authorizes
+both signatures.
+
+At load time the client supplies a USS prefix to separate its derived
+keys from those of other clients using the same device image. The USS
+input is:
+
+```text
+tkey-hybrid-signer:v1:mldsa87-p384 || 0x00 || optional user USS bytes
+```
+
+Without `-uss-file`, the input ends at the zero-byte separator. With
+`-uss-file FILE`, the client appends the file's bytes as-is. The USS
+applies only when loading the device app. A running app keeps its
+derived keys. Reconnect the TKey to apply the prefix to an app loaded
+by an earlier client, or to change the user USS.
 
 The binary `.sig` contains the 4,627-byte ML-DSA-87 signature followed
 by the DER-encoded ECDSA signature. The binary public key contains the
@@ -37,7 +50,8 @@ application context is empty.
 [RFC 10073 Appendix E](https://www.rfc-editor.org/rfc/rfc10073.html#appendix-E)
 vectors with empty and non-empty contexts, check that the encoding of
 the device's raw signature matches the RFC vectors byte for byte, and
-reject altered messages, contexts, and signature components.
+reject altered messages, contexts, and signature components. They
+also check the USS prefix with and without user bytes.
 
 ## Hybrid device app
 
