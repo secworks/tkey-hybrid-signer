@@ -11,11 +11,7 @@
 void *memcpy(void *dest, const void *src, size_t n);
 void *memset(void *s, int c, size_t n);
 
-/* Not in tkey-libs — use compiler builtins */
-static inline void *memmove(void *dest, const void *src, size_t n)
-{
-    return __builtin_memmove(dest, src, n);
-}
+void *memmove(void *dest, const void *src, size_t n);
 
 static inline int memcmp(const void *s1, const void *s2, size_t n)
 {
