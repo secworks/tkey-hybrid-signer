@@ -1,0 +1,41 @@
+name: Build and test
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      LLVM_VERSION: '23.1.8'
+      LLVM_ARCHIVE_SHA256: '086f7f95f2273575072ad9adaabb5336eaa81ea3a9636543c08ef956de4e3d9e'
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: client/go.mod
+          cache-dependency-path: client/go.sum
+
+      - name: Install pinned LLVM and LLD
+        run: |
+          archive="LLVM-${LLVM_VERSION}-Linux-X64.tar.xz"
+          toolchain="$RUNNER_TEMP/llvm"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/llvm/llvm-project/releases/download/llvmorg-${LLVM_VERSION}/$archive" \
+            --output "$RUNNER_TEMP/$archive"
+          printf '%s  %s\n' "$LLVM_ARCHIVE_SHA256" "$RUNNER_TEMP/$archive" | sha256sum --check
+          mkdir -p "$toolchain"
+          tar -xJf "$RUNNER_TEMP/$archive" --strip-components=1 -C "$toolchain"
+          echo "$toolchain/bin" >> "$GITHUB_PATH"
+
+      - name: Build device app and verify its SHA-256
+        run: ./build.sh verify-checksum
+
+      - name: Build client and run tests
+        run: make client test-client
