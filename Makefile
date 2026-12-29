@@ -30,8 +30,11 @@ OBJECTS = build/main.o build/app_proto.o build/rng.o build/sha256.o build/mldsa.
 	build/p384.o build/fixed_base.o build/memory.o $(BEARSSL_OBJECTS)
 LIBS = $(LIBDIR)/libcommon.a $(LIBDIR)/libcrt0.a $(LIBDIR)/libmonocypher.a
 
-.PHONY: all clean sdk client test-client
+.PHONY: all clean sdk client test-client verify-checksum
 all: build/app.bin
+
+verify-checksum: build/app.bin tkey-hybrid-signer.bin.sha256
+	shasum -a 256 -c tkey-hybrid-signer.bin.sha256
 
 client: | build
 	cd client && $(GO) build -o ../build/tkey-hybrid-signer .
