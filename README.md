@@ -92,6 +92,11 @@ The script fetches the pinned TKey SDK and mldsa-native into `deps/`.
 The loadable device image is `build/app.bin`. After the first build,
 `make` rebuilds it using the local dependencies.
 
+Run `make verify-checksum` to compare `build/app.bin` with the SHA-256
+reference in `tkey-hybrid-signer.bin.sha256`. The reference was verified
+with Homebrew LLVM and LLD 23.1.8. The TKey uses the device image in
+key derivation, so verify the checksum before loading a rebuilt image.
+
 The device sources retain their upstream license notices. The SHA-256
 implementation used by the inherited RNG is by Brad Conte. See
 [`LICENSES/`](LICENSES/) and [the SHA-256 notice](signer/sha256/README.md).
