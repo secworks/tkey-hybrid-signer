@@ -21,3 +21,18 @@ message using the returned public key.
 At the observed signing peak, approximately 24 KiB of the 128 KiB RAM
 remained after accounting for the instrumented image, static data, and
 stack. These figures describe a single run.
+
+## Retest with mldsa-native v2.1.0
+
+A second hardware run used the same measurement method and a fresh one-time
+USS. OpenSSL verified the 4,627-byte signature against the original message
+using the public key returned by the device.
+
+| Operation | Device ticks | Time at 18 MHz | Stack high-water mark | Change from baseline |
+| --- | ---: | ---: | ---: | --- |
+| Key generation | 20,666,670 | 1.148148 s | 25,624 bytes (25.0 KiB) | 3.7% longer, 63.3% less stack |
+| Signing | 70,924,212 | 3.940234 s | 28,520 bytes (27.9 KiB) | 35.1% shorter, 62.7% less stack |
+
+Approximately 73 KiB of RAM remained at the observed signing peak, up from
+24 KiB in the baseline build. Signing time excludes touch and signature
+transfer. The comparison uses one run per version.

@@ -3,7 +3,7 @@ OBJCOPY = llvm-objcopy
 AR = llvm-ar
 
 LIBDIR ?= deps/tkey-libs
-MLDSA_DIR ?= deps/mldsa-native/mldsa
+MLDSA_DIR ?= deps/mldsa-native-2.1.0/mldsa
 
 TARGET_FLAGS = --target=riscv32-unknown-none-elf -march=rv32iczmmul -mabi=ilp32 \
 	-mcmodel=medany -mno-relax
@@ -44,5 +44,7 @@ build/app.bin: build/app.elf
 
 clean:
 	rm -rf build
+
+$(OBJECTS): Makefile
 
 -include $(OBJECTS:.o=.d)

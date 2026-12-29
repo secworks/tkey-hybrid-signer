@@ -339,7 +339,6 @@ static enum state signing_commands(enum state state, struct context *ctx,
 {
 	uint8_t rsp[CMDLEN_MAXBYTES] = {0}; // Response
 	uint8_t signature[MLDSA87_BYTES] = {0};
-	size_t siglen = 0;
 	bool touched = false;
 
 	switch (pkt.cmd[0]) {
@@ -368,8 +367,8 @@ static enum state signing_commands(enum state state, struct context *ctx,
 #ifdef TKEY_DEBUG
 		timer_start();
 #endif
-		if(mldsa_signature_extmu(signature, &siglen, ctx->message,
-				 ctx->secret_key) != 0) {
+		if (mldsa_signature_extmu(signature, ctx->message,
+					ctx->secret_key) != 0) {
 			debug_puts("Signing failed!\n");
 			rsp[0] = STATUS_BAD;
 			appreply(pkt.hdr, RSP_GET_SIG, rsp);
@@ -389,7 +388,7 @@ static enum state signing_commands(enum state state, struct context *ctx,
 		debug_puts("Sending signature!\n");
 		{
 			int sig_offset = 0;
-			int sig_remaining = (int)siglen;
+			int sig_remaining = sizeof(signature);
 
 			while (sig_remaining > 0) {
 				int nbytes = sig_remaining > CMDLEN_MAXBYTES - 2

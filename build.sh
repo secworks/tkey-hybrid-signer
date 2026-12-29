@@ -20,6 +20,6 @@ fetch_dependency() {
 }
 
 fetch_dependency tkey-libs https://codeload.github.com/tillitis/tkey-libs/tar.gz/refs/tags/castor-alpha-1
-fetch_dependency mldsa-native https://codeload.github.com/pq-code-package/mldsa-native/tar.gz/db65535319d9750d75d34c6d170677415f9d2c46
+fetch_dependency mldsa-native-2.1.0 https://codeload.github.com/pq-code-package/mldsa-native/tar.gz/refs/tags/v2.1.0
 
 exec make "$@"
