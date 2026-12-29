@@ -39,3 +39,30 @@ One touch authorized both signatures. OpenSSL verified ML-DSA-87 and Go
 verified ECDSA P-384 on the host. Signing time excludes waiting for
 touch and transferring the signatures. The comparison uses one
 hardware run per configuration.
+
+## RFC 10073 client test
+
+The standalone hybrid signer client loaded the device app on a physical
+TKey with a one-time USS. One touch authorized both component signatures
+for `id-MLDSA87-ECDSA-P384-SHA512` (OID `1.3.6.1.5.5.7.6.49`).
+
+The client exported a 2,689-byte composite public key and a 4,731-byte
+detached binary signature. The signature contains the 4,627-byte ML-DSA-87
+signature followed by the DER-encoded ECDSA P-384 signature, as specified
+in [RFC 10073](https://www.rfc-editor.org/rfc/rfc10073.html#section-4.3).
+
+The host client's `verify` command accepted the signature for the
+original file and rejected the same signature for an altered file.
+
+### Reusing the loaded device app
+
+A clean device and client build passed `make test-client`. Two separate
+client processes then signed different files on the same physical TKey,
+with one touch per signing. The first process loaded the app with a
+one-time USS. The TKey stayed connected, and the second process reused
+the running app with no USS or available device image.
+
+The two exported 2,689-byte public keys matched byte for byte. The host
+verified both detached RFC 10073 signatures against their respective
+files using the first exported public key. The signatures were 4,730
+and 4,731 bytes.

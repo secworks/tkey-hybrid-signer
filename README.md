@@ -1,6 +1,44 @@
 # tkey-hybrid-signer
 Hybrid signer for Tillitis TKey combining ML-DSA-87 and ECDSA P-384
 
+## Client
+
+The standalone client signs files with the TKey and verifies detached
+signatures on the host. It uses `id-MLDSA87-ECDSA-P384-SHA512` (OID
+`1.3.6.1.5.5.7.6.49`) as specified in
+[RFC 10073](https://www.rfc-editor.org/rfc/rfc10073.html).
+
+Build the device image with `./build.sh` and the client with
+`make client` (Go 1.25 or later). From the repository root:
+
+```sh
+./build/tkey-hybrid-signer sign -pubkey message.pub -sig message.sig message.txt
+./build/tkey-hybrid-signer verify -pubkey message.pub -sig message.sig message.txt
+```
+
+The client detects the TKey automatically. Use `-device` to select
+a serial port or `-app` to supply a different device image. Signing
+loads the app when the TKey is in loader mode and reuses a running
+hybrid app with the expected ID and version. If you supply `-uss-file`,
+reconnect the TKey first so the USS is used when loading the app.
+A single touch authorizes both signatures.
+
+The binary `.sig` contains the 4,627-byte ML-DSA-87 signature followed
+by the DER-encoded ECDSA signature. The binary public key contains the
+ML-DSA-87 public key followed by the uncompressed SEC 1 P-384 point.
+Verification uses a trusted copy of that 2,689-byte public key and
+requires both signature components to verify. Use the same `-context`
+value for signing and verification if you set one. The default
+application context is empty.
+
+### Client tests
+
+`make test-client` runs the host tests without a TKey. They verify the
+[RFC 10073 Appendix E](https://www.rfc-editor.org/rfc/rfc10073.html#appendix-E)
+vectors with empty and non-empty contexts, check that the encoding of
+the device's raw signature matches the RFC vectors byte for byte, and
+reject altered messages, contexts, and signature components.
+
 ## Hybrid device app
 
 The app derives both key pairs at startup. A single touch authorizes

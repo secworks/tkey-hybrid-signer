@@ -2,6 +2,7 @@ CC = clang
 OBJCOPY = llvm-objcopy
 AR = llvm-ar
 PYTHON ?= python3
+GO ?= go
 
 LIBDIR ?= deps/tkey-libs
 MLDSA_DIR ?= deps/mldsa-native-2.1.0/mldsa
@@ -29,8 +30,14 @@ OBJECTS = build/main.o build/app_proto.o build/rng.o build/sha256.o build/mldsa.
 	build/p384.o build/fixed_base.o build/memory.o $(BEARSSL_OBJECTS)
 LIBS = $(LIBDIR)/libcommon.a $(LIBDIR)/libcrt0.a $(LIBDIR)/libmonocypher.a
 
-.PHONY: all clean sdk
+.PHONY: all clean sdk client test-client
 all: build/app.bin
+
+client: | build
+	cd client && $(GO) build -o ../build/tkey-hybrid-signer .
+
+test-client:
+	cd client && $(GO) test ./...
 
 build:
 	mkdir -p $@
